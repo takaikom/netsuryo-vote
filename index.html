@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>熱量投票</title>
+<meta name="claude:search" content="友達や家族で行き先や晩ご飯を決める投票アプリ。1票ではなく、選択肢ごとに「最高」から「絶対イヤ」まで5段階で熱量を採点し、合計点で決める。コード貼り付けで集計でき、サーバー不要。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f5d50">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="熱量投票">
+<style>
+:root{--bg:#f3efe6;--card:#fffdf8;--ink:#2a2420;--sub:#7a6f64;--line:#ddd4c4;--accent:#1f5d50;
+--c3:#d9482b;--c2:#ee9b3a;--c1:#d8cdb4;--c0:#8fa7b8;--cm:#3b3a4a;--r:14px;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1a17;--card:#2a2622;--ink:#f1eadd;--sub:#a79c8d;--line:#41392f;--accent:#5fb8a3;--c1:#6b6250;--cm:#0e0d12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;line-height:1.6}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:8px 0 2px;letter-spacing:.04em}
+.lead{color:var(--sub);margin:0 0 14px;font-size:14px}
+nav{display:flex;gap:6px;margin-bottom:14px}
+nav button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:var(--r);font-size:14px;cursor:pointer}
+nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--sub);margin:8px 0 4px}
+input,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit}
+textarea{min-height:90px;resize:vertical}
+.btn{padding:11px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;cursor:pointer;margin-top:10px}
+.btn.sub{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.opt{margin-bottom:14px}
+.opt b{display:block;margin-bottom:6px;font-size:17px}
+.lv{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.lv button{padding:8px 0;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;cursor:pointer;font-size:11px;line-height:1.3}
+.lv button i{display:block;font-style:normal;font-size:20px}
+.lv button.on{color:#fff;border-color:transparent}
+.lv button.on[data-s="3"]{background:var(--c3)}.lv button.on[data-s="2"]{background:var(--c2)}
+.lv button.on[data-s="1"]{background:var(--c1);color:var(--ink)}.lv button.on[data-s="0"]{background:var(--c0)}
+.lv button.on[data-s="-3"]{background:var(--cm)}
+.code{font-family:monospace;font-size:12px;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px;border:1px dashed var(--line);margin-top:6px;max-height:110px;overflow:auto}
+.rank{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;margin-bottom:14px}
+.rank .no{font-size:22px;font-weight:700;color:var(--sub)}
+.rank.first .no{color:var(--c3)}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin-top:5px}
+.bar span{display:block}
+.pt{font-size:22px;font-weight:700;text-align:right}
+.pt small{display:block;font-size:11px;color:var(--sub);font-weight:400}
+.note{font-size:13px;color:var(--sub);margin-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub);margin:6px 0 12px}
+.legend em{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;font-style:normal}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>熱量投票</h1>
+<p class="lead">1票では見えない「熱量の濃淡」で決める。</p>
+<nav>
+<button data-t="make" class="on">1 お題を作る</button>
+<button data-t="vote">2 投票する</button>
+<button data-t="tally">3 集計する</button>
+</nav>
+
+<section id="make">
+<div class="card">
+<label>お題</label>
+<input id="title" placeholder="例：2日目の晩ご飯" value="">
+<label>選択肢（1行に1つ）</label>
+<textarea id="opts" placeholder="バーベキュー&#10;カレー&#10;地元のあの店"></textarea>
+<button class="btn" id="mk">投票コードを作る</button>
+</div>
+<div class="card hide" id="mkout">
+<div>このコードをLINEなどでみんなに送ってください。</div>
+<div class="code" id="pollcode"></div>
+<button class="btn sub" data-copy="pollcode">コードをコピー</button>
+</div>
+</section>
+
+<section id="vote" class="hide">
+<div class="card" id="vin">
+<label>投票コードを貼り付け</label>
+<textarea id="pin"></textarea>
+<button class="btn" id="load">投票を始める</button>
+</div>
+<div id="vform" class="hide">
+<div class="card"><h2 id="vt" style="margin:0 0 4px;font-size:19px"></h2>
+<div class="note">各選択肢に、あなたの熱量を選んでください。</div>
+<label>名前</label><input id="vname" placeholder="あなたの名前"></div>
+<div class="card" id="vopts"></div>
+<button class="btn" id="vsend">結果コードを作る</button>
+<div class="card hide" id="vout" style="margin-top:12px">
+<div>この結果コードを主催者に送ってください。</div>
+<div class="code" id="votecode"></div>
+<button class="btn sub" data-copy="votecode">コードをコピー</button>
+<button class="btn sub" id="addlocal">この端末の集計に追加</button>
+</div>
+</div>
+</section>
+
+<section id="tally" class="hide">
+<div class="card">
+<label>結果コードを貼り付け（複数なら改行で区切る）</label>
+<textarea id="tin"></textarea>
+<button class="btn" id="add">集計に追加</button>
+<button class="btn sub" id="clr">リセット</button>
+<div class="note" id="tmsg"></div>
+</div>
+<div id="res"></div>
+</section>
+</main>
+
+<script>
+const LV=[{s:3,e:"🔥",n:"最高",c:"var(--c3)"},{s:2,e:"👍",n:"いいね",c:"var(--c2)"},{s:1,e:"😐",n:"どっちでも",c:"var(--c1)"},{s:0,e:"😕",n:"微妙",c:"var(--c0)"},{s:-3,e:"🚫",n:"絶対イヤ",c:"var(--cm)"}];
+const $=id=>document.getElementById(id);
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
+let poll=null,scores=[],votes=[];
+const store={get(){try{return JSON.parse(localStorage.getItem("nv")||"[]")}catch(e){return[]}},set(v){try{localStorage.setItem("nv",JSON.stringify(v))}catch(e){}}};
+votes=store.get();
+
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+ ["make","vote","tally"].forEach(t=>$(t).classList.toggle("hide",t!==b.dataset.t));
+ if(b.dataset.t==="tally")render();
+});
+document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{
+ const t=$(b.dataset.copy).textContent;
+ try{await navigator.clipboard.writeText(t);b.textContent="コピーしました"}catch(e){b.textContent="長押しで選択してコピー"}
+});
+
+$("mk").onclick=()=>{
+ const o=$("opts").value.split("\n").map(s=>s.trim()).filter(Boolean);
+ if(!$("title").value.trim()||o.length<2){alert("お題と、2つ以上の選択肢を入力してください");return}
+ $("pollcode").textContent=enc({t:$("title").value.trim(),o});
+ $("mkout").classList.remove("hide");
+};
+
+$("load").onclick=()=>{
+ try{poll=dec($("pin").value);if(!poll.t||!poll.o)throw 0}catch(e){alert("投票コードを読み取れませんでした。コード全体を貼り付けてください");return}
+ scores=poll.o.map(()=>null);
+ $("vt").textContent=poll.t;
+ $("vopts").innerHTML=poll.o.map((o,i)=>`<div class="opt"><b>${esc(o)}</b><div class="lv" data-i="${i}">${LV.map(l=>`<button data-s="${l.s}"><i>${l.e}</i>${l.n}</button>`).join("")}</div></div>`).join("");
+ $("vopts").querySelectorAll(".lv").forEach(g=>g.onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  scores[+g.dataset.i]=+b.dataset.s;
+  g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+ });
+ $("vin").classList.add("hide");$("vform").classList.remove("hide");$("vout").classList.add("hide");
+};
+let lastVote=null;
+$("vsend").onclick=()=>{
+ const n=$("vname").value.trim();
+ if(!n){alert("名前を入力してください");return}
+ if(scores.some(s=>s===null)){alert("すべての選択肢に熱量を選んでください");return}
+ lastVote={n,t:poll.t,o:poll.o,s:scores};
+ $("votecode").textContent=enc(lastVote);
+ $("vout").classList.remove("hide");
+};
+$("addlocal").onclick=()=>{
+ if(!lastVote)return;
+ addVote(lastVote);
+ $("addlocal").textContent="追加しました。次の人は下のボタンから";
+ $("vin").classList.remove("hide");$("vform").classList.add("hide");$("pin").value=enc({t:poll.t,o:poll.o});
+};
+
+function addVote(v){
+ votes=votes.filter(x=>!(x.n===v.n&&x.t===v.t));
+ votes.push(v);store.set(votes);
+}
+$("add").onclick=()=>{
+ const ls=$("tin").value.split(/\s+/).filter(Boolean);let ok=0,ng=0;
+ ls.forEach(l=>{try{const v=dec(l);if(!v.s||!v.o)throw 0;addVote(v);ok++}catch(e){ng++}});
+ $("tmsg").textContent=`${ok}件追加${ng?`、${ng}件は読み取れませんでした`:""}`;
+ $("tin").value="";render();
+};
+$("clr").onclick=()=>{if(confirm("集計をリセットしますか？")){votes=[];store.set(votes);render()}};
+
+function render(){
+ const el=$("res");
+ if(!votes.length){el.innerHTML='<div class="card note">結果コードを貼り付けると、ここに順位が出ます。</div>';return}
+ const base=votes[votes.length-1],t=base.t,opts=base.o;
+ const vs=votes.filter(v=>v.t===t&&v.o.length===opts.length);
+ const rows=opts.map((o,i)=>{
+  const cnt={3:0,2:0,1:0,0:0,"-3":0};let sum=0;
+  vs.forEach(v=>{cnt[v.s[i]]++;sum+=v.s[i]});
+  return{o,i,cnt,sum,avg:sum/vs.length,top:0};
+ });
+ vs.forEach(v=>{const m=Math.max(...v.s);const w=rows.filter(r=>v.s[r.i]===m);w.forEach(r=>r.top+=1/w.length)});
+ const byTop=[...rows].sort((a,b)=>b.top-a.top)[0];
+ rows.sort((a,b)=>b.sum-a.sum);
+ const n=vs.length;
+ let h=`<div class="card"><h2 style="margin:0;font-size:19px">${esc(t)}</h2><div class="note">${n}人が投票：${vs.map(v=>esc(v.n)).join("、")}</div>
+ <div class="legend">${LV.map(l=>`<span><em style="background:${l.c}"></em>${l.n}</span>`).join("")}</div>`;
+ rows.forEach((r,k)=>{
+  h+=`<div class="rank ${k===0?"first":""}"><div class="no">${k+1}</div><div><b>${esc(r.o)}</b>
+  <div class="bar">${LV.map(l=>r.cnt[l.s]?`<span style="width:${r.cnt[l.s]/n*100}%;background:${l.c}" title="${l.n} ${r.cnt[l.s]}人"></span>`:"").join("")}</div>
+  <div class="note">${LV.filter(l=>r.cnt[l.s]).map(l=>`${l.e}${r.cnt[l.s]}`).join(" ")}</div></div>
+  <div class="pt">${r.sum}<small>平均 ${r.avg.toFixed(1)}</small></div></div>`;
+ });
+ h+="</div>";
+ const veto=rows[0].cnt["-3"];
+ h+=`<div class="card"><b>普通の1票制だったら？</b><div class="note">各自の最高評価を1票とすると、1位は「${esc(byTop.o)}」（${byTop.top.toFixed(1)}票）。`+
+ (byTop.o!==rows[0].o?`熱量で見ると「${esc(rows[0].o)}」が逆転します。`:"熱量で見ても同じ結果です。")+
+ (veto?` 1位に「絶対イヤ」が${veto}人います。`:"")+`</div></div>`;
+ el.innerHTML=h;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>{try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}})}
+</script>
+</body>
+</html>
